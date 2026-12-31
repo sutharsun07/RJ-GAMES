@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rocket Arena — WiFi Multiplayer</title>
+  <link rel="stylesheet" href="/styles.css?v=4" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/three.module.js",
+      "three/addons/": "/vendor/three-addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="speed-vignette" aria-hidden="true"></div>
+  <div id="goal-flash" aria-hidden="true"></div>
+
+  <!-- In-Match HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-corner-left">
+      <div class="hud-brand" aria-hidden="true">
+        <svg class="brand-rocket" viewBox="0 0 40 40" width="38" height="38" fill="none">
+          <path d="M12 28c-4 1-6 5-6 5s4-2 5-6" fill="#ff9e0b"/>
+          <path d="M14 26c-2.5.8-4 3-4 3s2.2-1.5 3-4" fill="#fef08a"/>
+          <path d="M31 9c-6 0-14 5-17 12l5 5c7-3 12-11 12-17z" fill="url(#hudRGrad)"/>
+          <circle cx="23.5" cy="16.5" r="3" fill="#e0f7ff" stroke="#1d4ed8" stroke-width="1.2"/>
+          <path d="M14 21l-5 1 4 4" fill="#38bdf8"/>
+          <path d="M19 26l-1 5-4-4" fill="#a855f7"/>
+          <defs>
+            <linearGradient id="hudRGrad" x1="12" y1="28" x2="31" y2="9">
+              <stop stop-color="#38bdf8"/>
+              <stop offset="1" stop-color="#ffffff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="hud-brand-text">
+          <span class="hb-top">ROCKET</span>
+          <span class="hb-bot">ARENA</span>
+        </div>
+      </div>
+      <div class="hud-left-btns">
+        <button id="btn-menu" class="hud-pill">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <span>Menu [Esc]</span>
+        </button>
+        <button id="btn-cam" class="hud-pill active-cam">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8a2 2 0 012-2h2l1.5-2h5L16 6h2a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V8z"/>
+            <circle cx="12" cy="12.5" r="3.2"/>
+          </svg>
+          <span id="cam-label">Ball Cam [Q]</span>
+        </button>
+        <button id="btn-mute" class="hud-pill hud-icon-pill" title="Mute / Unmute">
+          <svg class="ico-on" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" fill-opacity="0.22"/>
+            <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>
+          </svg>
+          <svg class="ico-off" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" fill-opacity="0.22"/>
+            <path d="M22 9l-6 6M16 9l6 6"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="scoreboard">
+      <div class="sb-wing sb-wing-blue">
+        <div class="score-box blue">
+          <span class="label">BLUE</span>
+          <span class="num" id="score-blue">0</span>
+        </div>
+      </div>
+      <div class="sb-center">
+        <div class="clock-box">
+          <span id="hud-clock">3:00</span>
+          <span id="hud-ot" class="hidden">OVERTIME</span>
+        </div>
+      </div>
+      <div class="sb-wing sb-wing-orange">
+        <div class="score-box orange">
+          <span class="label">ORANGE</span>
+          <span class="num" id="score-orange">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-corner-right">
+      <span id="hud-ping" class="hud-pill hud-ping-pill">
+        <svg class="ping-bars" viewBox="0 0 18 14" width="16" height="12" aria-hidden="true">
+          <rect x="1" y="9" width="2.8" height="4" rx="0.8" fill="#22c55e"/>
+          <rect x="5.4" y="6.2" width="2.8" height="6.8" rx="0.8" fill="#22c55e"/>
+          <rect x="9.8" y="3.5" width="2.8" height="9.5" rx="0.8" fill="#22c55e"/>
+          <rect x="14.2" y="1" width="2.8" height="12" rx="0.8" fill="#22c55e"/>
+        </svg>
+        <span id="ping-val">LAN</span>
+      </span>
+      <button id="btn-reset-ball" class="hud-pill hidden">Reset [R]</button>
+      <button id="btn-hint" class="hud-pill">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="6" width="19" height="12" rx="2.5"/>
+          <path d="M6.5 10h1M10.5 10h1M14.5 10h1M17.5 10h0M8 14h8"/>
+        </svg>
+        <span>Keys [H]</span>
+      </button>
+    </div>
+
+    <div id="drill-hud" class="hidden">
+      <span id="drill-name">Drill</span>
+      <span id="drill-timer">8.0s</span>
+      <span id="drill-progress">1/5</span>
+      <button id="btn-drill-next" class="chip">Next →</button>
+    </div>
+
+    <div id="banner-wrap" class="hidden">
+      <div id="banner-main">GOAL!</div>
+      <div id="banner-sub"></div>
+    </div>
+
+    <div id="replay-bar" class="hidden">
+      <span class="replay-pill"><span class="replay-dot"></span> REPLAY • 0.4× SLOW-MO</span>
+      <span id="replay-scorer"></span>
+    </div>
+
+    <div id="speed-pill">
+      <div class="speed-plate">
+        <svg class="speed-ico" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M12 4a9 9 0 00-9 9c0 2.6 1.1 5 2.9 6.6l1.4-1.4A7 7 0 1116.7 18.2l1.4 1.4A9 9 0 0012 4zm0 8a1.8 1.8 0 00-1.5 2.8l-1 1.7h5l-1-1.7A1.8 1.8 0 0012 12zm3.7-3.3l-3 3.9 1.4 1.1 2.9-3.9-1.3-1.1z"/>
+        </svg>
+        <span class="speed-text"><span id="speed-val">0</span> km/h</span>
+      </div>
+      <span class="speed-chevrons" aria-hidden="true"><i></i><i></i></span>
+    </div>
+
+    <div id="controls-hint" class="hidden">
+      <div><kbd>W</kbd>/<kbd>↑</kbd> <kbd>S</kbd>/<kbd>↓</kbd> Throttle / Air Pitch &nbsp; <kbd>A</kbd>/<kbd>←</kbd> <kbd>D</kbd>/<kbd>→</kbd> Steer / Air Yaw</div>
+      <div><kbd>Space</kbd> Jump / Double Jump / Flip / Drop from Ceiling &nbsp; <kbd>Shift</kbd> Boost</div>
+      <div><kbd>C</kbd>/<kbd>Ctrl</kbd> Powerslide &nbsp; <kbd>E</kbd>/<kbd>Alt</kbd> Air Roll &nbsp; <kbd>Q</kbd> Ball Cam</div>
+      <div><kbd>R</kbd> Reset Ball/Drill &nbsp; <kbd>Tab</kbd> Scoreboard &nbsp; Xbox/PS Pad Supported</div>
+    </div>
+
+    <div id="boost-gauge">
+      <svg viewBox="0 0 132 132">
+        <circle class="gauge-outer" cx="66" cy="66" r="61"></circle>
+        <circle class="gauge-bg" cx="66" cy="66" r="50"></circle>
+        <circle class="gauge-tick-ring" cx="66" cy="66" r="56"></circle>
+        <circle id="boost-arc" class="gauge-arc" cx="66" cy="66" r="50" stroke-dasharray="314.16" stroke-dashoffset="0"></circle>
+      </svg>
+      <div class="gauge-text">
+        <span id="boost-num">33</span>
+        <span class="boost-label">BOOST</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Scoreboard -->
+  <div id="tab-board" class="hidden">
+    <h3 class="sb-title">MATCH SCOREBOARD</h3>
+    <table>
+      <thead>
+        <tr><th>PLAYER</th><th>TEAM</th><th>GOALS</th><th>SCORE</th></tr>
+      </thead>
+      <tbody id="tab-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Portal / Hub / Auth / Room Overlay -->
+  <div id="portal-overlay" class="overlay">
+    <!-- Full-Width Top Esports Navbar -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <div class="brand-lockup">
+          <svg class="brand-rocket" viewBox="0 0 40 40" width="32" height="32" fill="none">
+            <path d="M12 28c-4 1-6 5-6 5s4-2 5-6" fill="#ff9e0b"/>
+            <path d="M14 26c-2.5.8-4 3-4 3s2.2-1.5 3-4" fill="#fef08a"/>
+            <path d="M31 9c-6 0-14 5-17 12l5 5c7-3 12-11 12-17z" fill="url(#rGrad)"/>
+            <circle cx="23.5" cy="16.5" r="3" fill="#e0f7ff" stroke="#1d4ed8" stroke-width="1.2"/>
+            <path d="M14 21l-5 1 4 4" fill="#38bdf8"/>
+            <path d="M19 26l-1 5-4-4" fill="#a855f7"/>
+            <defs>
+              <linearGradient id="rGrad" x1="12" y1="28" x2="31" y2="9">
+                <stop stop-color="#38bdf8"/>
+                <stop offset="1" stop-color="#ffffff"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <span class="brand-text">ROCKET <em>ARENA</em></span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <span id="conn-badge" class="nav-pill nav-status">
+          <span class="status-dot"></span>
+          <span id="conn-text">Online</span>
+        </span>
+        <button id="btn-nav-logout" class="nav-pill nav-logout hidden">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>
+          </svg>
+          Logout
+        </button>
+        <button id="btn-open-profile" class="nav-pill nav-trophy">
+          <span id="nav-trophy-val">🏆 0</span>
+          <span class="sep">•</span>
+          <span id="nav-player-name">Sign In</span>
+        </button>
+        <button id="btn-avatar-profile" class="nav-avatar" title="Pilot Profile">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <circle cx="12" cy="8.5" r="4"/>
+            <path d="M4.5 19.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="portal-shell">
+      <!-- Global Error Toast -->
+      <div id="global-toast" class="room-error hidden"></div>
+
+      <!-- VIEW 0: Neon Auth Gate (Login / Sign Up / Google / Guest) -->
+      <section id="view-auth" class="auth-card auth-mode-login">
+        <div class="auth-crest">
+          <svg viewBox="0 0 48 48" width="42" height="42" fill="none">
+            <path d="M13 35c-5 2-8 7-8 7s5-3 7-8" fill="#ff9e0b"/>
+            <path d="M16 32c-3 1-5 3.5-5 3.5s2.5-1.8 3.5-4.5" fill="#fef08a"/>
+            <path d="M38 10c-8 0-18 6-22 15l7 7c9-4 15-14 15-22z" fill="url(#acGrad)"/>
+            <circle cx="29" cy="19" r="3.8" fill="#e0f7ff" stroke="#1d4ed8" stroke-width="1.5"/>
+            <path d="M16 25l-6 1.5 5 5" fill="#38bdf8"/>
+            <path d="M23 32l-1.5 6-5-5" fill="#a855f7"/>
+            <defs>
+              <linearGradient id="acGrad" x1="14" y1="34" x2="38" y2="10">
+                <stop stop-color="#38bdf8"/>
+                <stop offset="1" stop-color="#ffffff"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="crest-wordmark">
+            <span class="cw-top">ROCKET</span>
+            <span class="cw-bot">ARENA</span>
+          </div>
+        </div>
+
+        <div class="auth-hero">
+          <h2 id="auth-heading" class="auth-title">Welcome <span>Back!</span></h2>
+          <p id="auth-sub" class="sub">Sign in to save your progress and join the action.</p>
+          <div class="auth-underline"></div>
+        </div>
+
+        <div class="auth-pill-tabs">
+          <button id="tab-login" type="button" class="auth-pill-tab selected">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+            Login
+          </button>
+          <button id="tab-signup" type="button" class="auth-pill-tab">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="10" cy="8" r="3.6"/><path d="M3 20c0-3.6 3-6 7-6s7 2.4 7 6"/><path d="M19 8v6M16 11h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            Sign Up
+          </button>
+        </div>
+
+        <form id="form-login" class="auth-form" autocomplete="off" novalidate>
+          <div class="field-group">
+            <div class="icon-input-wrap">
+              <svg class="field-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+              <input id="login-email" type="email" maxlength="80" placeholder="Email Address" />
+            </div>
+            <div id="err-login-email" class="field-err hidden"></div>
+          </div>
+          <div class="field-group">
+            <div class="icon-input-wrap">
+              <svg class="field-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+              <input id="login-pass" type="password" maxlength="32" placeholder="Password" />
+              <button type="button" class="eye-btn" data-target="login-pass" title="Show/hide password">👁</button>
+            </div>
+            <div id="err-login-pass" class="field-err hidden"></div>
+          </div>
+          <div class="auth-meta-row">
+            <label class="remember-chk">
+              <input id="login-remember" type="checkbox" checked />
+              <span>Remember Me</span>
+            </label>
+            <button id="btn-forgot-pw" type="button" class="link-btn">Forgot Password?</button>
+          </div>
+          <div id="auth-error" class="room-error hidden"></div>
+          <button id="btn-do-login" type="submit" class="auth-cta auth-cta-login">🚀 &nbsp;Login to Arena &nbsp;›</button>
+        </form>
+
+        <form id="form-signup" class="auth-form hidden" autocomplete="off" novalidate>
+          <div class="field-group">
+            <div class="icon-input-wrap">
+              <svg class="field-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+              <input id="signup-email" type="email" maxlength="80" placeholder="Email Address" />
+            </div>
+            <div id="err-signup-email" class="field-err hidden"></div>
+          </div>
+          <div class="field-group">
+            <div class="icon-input-wrap">
+              <svg class="field-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+              <input id="signup-display" type="text" maxlength="16" placeholder="Display Name (Optional)" />
+            </div>
+            <div id="err-signup-display" class="field-err hidden"></div>
+          </div>
+          <div class="field-group">
+            <div class="icon-input-wrap">
+              <svg class="field-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+              <input id="signup-pass" type="password" maxlength="32" placeholder="Password (Min 4 chars)" />
+              <button type="button" class="eye-btn" data-target="signup-pass" title="Show/hide password">👁</button>
+            </div>
+            <div id="err-signup-pass" class="field-err hidden"></div>
+          </div>
+          <div class="field-group">
+            <div class="icon-input-wrap">
+              <svg class="field-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+              <input id="signup-pass2" type="password" maxlength="32" placeholder="Re-enter Password" />
+              <button type="button" class="eye-btn" data-target="signup-pass2" title="Show/hide password">👁</button>
+            </div>
+            <div id="err-signup-pass2" class="field-err hidden"></div>
+          </div>
+          <div id="signup-error" class="room-error hidden"></div>
+          <button id="btn-do-signup" type="submit" class="auth-cta auth-cta-signup">👤+ &nbsp;Create Account &nbsp;›</button>
+        </form>
+
+        <div class="auth-divider"><span>OR</span></div>
+        <button id="btn-guest" type="button" class="btn-guest-pill" style="width:100%;">⚡ Continue as Guest</button>
+      </section>
+
+      <!-- VIEW 1: Game Rooms Hub (matches reference layout!) -->
+      <section id="view-hub" class="glass-panel hub-card hidden">
+        <div class="hub-top">
+          <div class="hub-title-group">
+            <div class="gamepad-icon">
+              <svg viewBox="0 0 64 44" width="54" height="38" fill="none">
+                <rect x="6" y="6" width="52" height="30" rx="14" fill="url(#gpGrad)"/>
+                <circle cx="20" cy="21" r="2.2" fill="#1e3a8a"/>
+                <rect x="14" y="19.5" width="12" height="3" rx="1.5" fill="#1e3a8a"/>
+                <rect x="18.5" y="15" width="3" height="12" rx="1.5" fill="#1e3a8a"/>
+                <circle cx="43" cy="17" r="2.2" fill="#2563eb"/>
+                <circle cx="48" cy="21" r="2.2" fill="#7c3aed"/>
+                <circle cx="43" cy="25" r="2.2" fill="#0ea5e9"/>
+                <circle cx="38" cy="21" r="2.2" fill="#38bdf8"/>
+                <defs>
+                  <linearGradient id="gpGrad" x1="6" y1="6" x2="58" y2="36">
+                    <stop stop-color="#e0f2fe"/>
+                    <stop offset="1" stop-color="#93c5fd"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <div>
+              <h2 class="panel-title">Game <span>Rooms</span> <em id="rooms-count" class="rooms-count-pill">0 / 5</em></h2>
+              <p class="sub">Host a private or open WiFi match with a 6-character code &amp; optional password.</p>
+            </div>
+          </div>
+          <button id="btn-open-create" class="btn btn-grad-cyan btn-hero">+ Create Room</button>
+        </div>
+
+        <!-- Unified Join Code + Optional Password Bar -->
+        <div class="join-bar-wrap">
+          <div class="join-bar-capsule">
+            <div class="join-field">
+              <label class="jf-label">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#38bdf8" stroke-width="2.2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+                Enter 6-Char Room Code
+              </label>
+              <input id="input-join-code" class="code-input" type="text" maxlength="6" placeholder="e.g. RKT123" />
+            </div>
+            <div class="join-sep"></div>
+            <div class="join-field">
+              <label class="jf-label">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#e2e8f0" stroke-width="2.2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+                Optional Password
+              </label>
+              <div class="input-wrap">
+                <input id="input-join-pw" type="password" maxlength="24" placeholder="Enter password (optional)" />
+                <button type="button" class="eye-btn" data-target="input-join-pw" title="Show/hide password">👁</button>
+              </div>
+            </div>
+          </div>
+          <button id="btn-join-by-code" class="btn btn-grad-purple btn-hero">↪ Join Room</button>
+        </div>
+
+        <!-- Active Rooms Box (Empty Illustration or Live Cards) -->
+        <div id="rooms-container" class="rooms-box">
+          <div id="rooms-list" class="hub-rooms-grid">
+            <div class="rooms-empty">
+              <svg class="empty-rocket" viewBox="0 0 180 110" width="160" height="96" fill="none">
+                <ellipse cx="78" cy="96" rx="68" ry="18" fill="rgba(59,130,246,0.28)"/>
+                <circle cx="52" cy="88" r="18" fill="#1e3a8a"/>
+                <circle cx="78" cy="84" r="22" fill="#1d4ed8"/>
+                <circle cx="106" cy="90" r="16" fill="#2563eb"/>
+                <circle cx="128" cy="94" r="12" fill="#1e40af"/>
+                <path d="M98 48c-16 14-24 28-24 28s14-8 28-24" fill="#fb923c"/>
+                <path d="M100 50c-10 10-14 18-14 18s8-4 18-14" fill="#fef08a"/>
+                <path d="M140 16c-14 1-30 10-38 26l12 12c16-8 25-24 26-38z" fill="url(#eRkt)"/>
+                <circle cx="124" cy="32" r="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.2"/>
+                <path d="M102 39l-12 3 9 9" fill="#38bdf8"/>
+                <path d="M113 50l-3 12-9-9" fill="#a855f7"/>
+                <circle cx="62" cy="30" r="2" fill="#fde047"/>
+                <circle cx="152" cy="46" r="1.8" fill="#7dd3fc"/>
+                <circle cx="88" cy="22" r="1.5" fill="#fff"/>
+                <defs>
+                  <linearGradient id="eRkt" x1="100" y1="54" x2="140" y2="16">
+                    <stop stop-color="#38bdf8"/>
+                    <stop offset="0.55" stop-color="#e2e8f0"/>
+                    <stop offset="1" stop-color="#ffffff"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div>
+                <div class="empty-title">No active rooms yet — create one to start!</div>
+                <div class="empty-sub">Be the first to host a match!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Quick Play / Training Drills Row -->
+        <div class="modes-section">
+          <div class="modes-head">
+            <div class="modes-tabs">
+              <button id="mode-tab-quick" class="mode-tab active">⚡ Quick Play</button>
+              <span class="tab-pipe">|</span>
+              <button id="mode-tab-drills" class="mode-tab">Training Drills</button>
+            </div>
+            <span class="choose-pill">Choose a mode:</span>
+          </div>
+
+          <div class="quick-cards-row">
+            <button id="btn-quick-bot" class="q-mini-btn q-bot">⚡ Quick 1v1 vs Bot</button>
+            <button id="btn-quick-freeplay" class="q-mini-btn q-free">🏟 Freeplay Practice</button>
+          </div>
+
+          <div id="drill-list" class="drill-cards-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Dedicated Room Lobby (Dual Cyan→Purple Neon Frame) -->
+      <section id="view-room" class="room-lobby-neon hub-card hidden">
+        <div class="room-lobby-head rl-head">
+          <div class="rl-title-col">
+            <div class="rl-title-row">
+              <span class="rl-bolt" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="32" height="32" fill="none">
+                  <path d="M13.5 2L4.5 13.2h6.3L9.6 22l9.9-11.8h-6.4L13.5 2z" fill="url(#rlBoltGrad)" stroke="#fef08a" stroke-width="0.9" stroke-linejoin="round"/>
+                  <defs>
+                    <linearGradient id="rlBoltGrad" x1="5" y1="2" x2="19" y2="22" gradientUnits="userSpaceOnUse">
+                      <stop stop-color="#fef08a"/>
+                      <stop offset="0.55" stop-color="#facc15"/>
+                      <stop offset="1" stop-color="#f59e0b"/>
+                    </linearGradient>
+                  </defs>
+                </svg>
+              </span>
+              <h2 id="active-room-name" class="rl-room-name">Arena</h2>
+              <button id="btn-copy-code" class="room-code-big rl-code-pill" title="Click to copy room code">------</button>
+              <span id="active-room-lock" class="lock-pill hidden">🔒 Private</span>
+            </div>
+            <div class="rl-meta-line">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+              </svg>
+              <p class="sub rl-meta-text" id="active-room-meta">3v3 • 3 min • Auto-closes if idle 5m</p>
+            </div>
+          </div>
+          <div class="rl-head-actions">
+            <button id="btn-fill-bots" class="btn rl-btn-amber-pill host-only">
+              <svg class="rl-btn-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <rect x="4" y="8" width="16" height="12" rx="4" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.4"/>
+                <line x1="12" y1="3" x2="12" y2="8" stroke="#dbeafe" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="12" cy="3" r="1.8" fill="#38bdf8"/>
+                <circle cx="9.2" cy="13.8" r="1.7" fill="#0f172a"/>
+                <circle cx="14.8" cy="13.8" r="1.7" fill="#0f172a"/>
+                <circle cx="9.6" cy="13.3" r="0.6" fill="#38bdf8"/>
+                <circle cx="15.2" cy="13.3" r="0.6" fill="#38bdf8"/>
+                <rect x="9.5" y="16.8" width="5" height="1.4" rx="0.7" fill="#1e3a8a"/>
+              </svg>
+              <span>Add Bots</span>
+            </button>
+            <button id="btn-leave-room" class="btn rl-btn-leave">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5M11 6l-6 6 6 6"/>
+              </svg>
+              <span>Leave Room</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="lobby-bot-banner" class="rl-alert-banner hidden">
+          <span class="rl-alert-ico" aria-hidden="true">!</span>
+          <span class="rl-alert-text">Not enough players yet — add a bot to play solo or wait for an opponent to join!</span>
+        </div>
+
+        <div class="teams-cols rl-teams-cols">
+          <div class="team-list rl-team rl-blue">
+            <svg class="rl-crown-wm" viewBox="0 0 64 48" fill="currentColor" aria-hidden="true">
+              <path d="M6 38L2 14l16 10L32 6l14 18 16-10-4 24H6zm2 4h48v4H8v-4z"/>
+            </svg>
+            <div class="team-list-head rl-team-head">
+              <div class="rl-team-title">
+                <span class="rl-shield rl-shield-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                    <path d="M12 2L4 5.5v6.1c0 4.9 3.4 9.5 8 10.9 4.6-1.4 8-6 8-10.9V5.5L12 2zm0 3.1l5 2.2v4.3c0 3.4-2.2 6.6-5 7.8V5.1z"/>
+                  </svg>
+                </span>
+                <span>BLUE TEAM</span>
+              </div>
+              <span class="host-only rl-bot-controls">
+                <button class="rl-mini-pill" id="btn-bot-add-blue" title="Add Blue bot">+Bot</button>
+                <button class="rl-mini-circle" id="btn-bot-rem-blue" title="Remove Blue bot">−</button>
+              </span>
+            </div>
+            <div id="list-blue" class="rl-player-list"></div>
+            <button id="btn-join-blue" class="btn rl-switch-btn rl-switch-blue">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 7h12l-3-3M17 17H5l3 3"/>
+              </svg>
+              <span>Switch to Blue</span>
+            </button>
+          </div>
+
+          <div class="team-list orange rl-team rl-orange">
+            <svg class="rl-crown-wm" viewBox="0 0 64 48" fill="currentColor" aria-hidden="true">
+              <path d="M6 38L2 14l16 10L32 6l14 18 16-10-4 24H6zm2 4h48v4H8v-4z"/>
+            </svg>
+            <div class="team-list-head rl-team-head">
+              <div class="rl-team-title">
+                <span class="rl-shield rl-shield-orange" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                    <path d="M12 2L4 5.5v6.1c0 4.9 3.4 9.5 8 10.9 4.6-1.4 8-6 8-10.9V5.5L12 2zm0 3.1l5 2.2v4.3c0 3.4-2.2 6.6-5 7.8V5.1z"/>
+                  </svg>
+                </span>
+                <span>ORANGE TEAM</span>
+              </div>
+              <span class="host-only rl-bot-controls">
+                <button class="rl-mini-pill" id="btn-bot-add-orange" title="Add Orange bot">+Bot</button>
+                <button class="rl-mini-circle" id="btn-bot-rem-orange" title="Remove Orange bot">−</button>
+              </span>
+            </div>
+            <div id="list-orange" class="rl-player-list"></div>
+            <button id="btn-join-orange" class="btn rl-switch-btn rl-switch-orange">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 7h12l-3-3M17 17H5l3 3"/>
+              </svg>
+              <span>Switch to Orange</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lobby-footer rl-footer">
+          <div class="accent-bar rl-accent-bar">
+            <span class="rl-accent-label">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.85 7h10.29l1.08 3.11H5.77L6.85 7zM7.5 16c-.83 0-1.5-.67-1.5-1.5S6.67 13 7.5 13s1.5.67 1.5 1.5S8.33 16 7.5 16zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+              </svg>
+              <span>Car Accent:</span>
+            </span>
+            <div class="swatches rl-swatches" id="swatch-list"></div>
+          </div>
+          <div id="host-start-area" class="rl-footer-actions">
+            <button id="btn-add-bot-start" class="btn rl-btn-amber-sq host-only hidden">
+              <svg class="rl-btn-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <rect x="4" y="8" width="16" height="12" rx="4" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.4"/>
+                <line x1="12" y1="3" x2="12" y2="8" stroke="#dbeafe" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="12" cy="3" r="1.8" fill="#38bdf8"/>
+                <circle cx="9.2" cy="13.8" r="1.7" fill="#0f172a"/>
+                <circle cx="14.8" cy="13.8" r="1.7" fill="#0f172a"/>
+                <circle cx="9.6" cy="13.3" r="0.6" fill="#38bdf8"/>
+                <circle cx="15.2" cy="13.3" r="0.6" fill="#38bdf8"/>
+                <rect x="9.5" y="16.8" width="5" height="1.4" rx="0.7" fill="#1e3a8a"/>
+              </svg>
+              <span>Add Bot &amp; Start</span>
+            </button>
+            <span class="rl-foot-div host-only" aria-hidden="true"></span>
+            <button id="btn-start-match" class="btn rl-btn-start host-only">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path d="M6 4.5v15l13-7.5L6 4.5z"/>
+              </svg>
+              <span>Start Match</span>
+            </button>
+            <button id="btn-freeplay" class="btn rl-btn-freeplay host-only">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path d="M20 7h-2.18c.11-.31.18-.65.18-1a2.996 2.996 0 00-5.5-1.65l-.5.67-.5-.68C10.96 3.54 10.05 3 9 3 7.34 3 6 4.34 6 6c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V9c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 5c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 14H4v-2h16v2zm0-5H4V9h5.08L7 11.83 8.62 13 11 9.76l1-1.36 1 1.36L15.38 13 17 11.83 14.92 9H20v5z"/>
+              </svg>
+              <span>Freeplay</span>
+            </button>
+            <span id="guest-wait-text" class="sub hidden">Waiting for host to start…</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal: Create Game Room (Dual Cyan→Purple Neon Card!) -->
+  <div id="modal-create" class="modal-backdrop hidden">
+    <div class="neon-modal create-room-modal">
+      <div class="nm-head">
+        <div class="nm-title-wrap">
+          <svg viewBox="0 0 40 40" width="32" height="32" fill="none">
+            <path d="M11 29c-4 1-6 5-6 5s4-2 5-6" fill="#ff9e0b"/>
+            <path d="M13 27c-2.5.8-4 3-4 3s2.2-1.5 3-4" fill="#fef08a"/>
+            <path d="M31 9c-6 0-14 5-17 12l5 5c7-3 12-11 12-17z" fill="url(#cmGrad)"/>
+            <circle cx="23.5" cy="16.5" r="3" fill="#e0f7ff" stroke="#1d4ed8" stroke-width="1.2"/>
+            <path d="M14 21l-5 1 4 4" fill="#38bdf8"/>
+            <path d="M19 26l-1 5-4-4" fill="#a855f7"/>
+            <defs>
+              <linearGradient id="cmGrad" x1="12" y1="28" x2="31" y2="9">
+                <stop stop-color="#38bdf8"/>
+                <stop offset="1" stop-color="#ffffff"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <h3>+ Create Game <span>Room</span></h3>
+        </div>
+        <button id="btn-close-create" class="nm-close" title="Close">✕</button>
+      </div>
+
+      <label class="nm-label">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 7h12a4 4 0 014 4v2a4 4 0 01-4 4H6a4 4 0 01-4-4v-2a4 4 0 014-4zm2 3v2H6v1.5h2v2h1.5v-2h2V12h-2v-2H8zm7.5 1a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm2.6 2a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"/></svg>
+        ROOM NAME
+      </label>
+      <div class="icon-input-wrap nm-input-cyan">
+        <svg class="field-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+        <input id="create-name" type="text" maxlength="22" placeholder="e.g. Friday Night 2v2" />
+      </div>
+
+      <label class="nm-label">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2a5 5 0 00-5 5v3H6a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2v-8a2 2 0 00-2-2h-1V7a5 5 0 00-5-5zm-3 8V7a3 3 0 016 0v3H9z"/></svg>
+        OPTIONAL PASSWORD <span class="muted">(LEAVE BLANK FOR OPEN)</span>
+      </label>
+      <div class="icon-input-wrap">
+        <svg class="field-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2 2M15 8l2 2"/></svg>
+        <input id="create-password" type="password" maxlength="24" placeholder="Room password (optional)" />
+        <button type="button" class="eye-btn" data-target="create-password" title="Show/hide password">👁</button>
+      </div>
+
+      <label class="nm-label">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zm0 8L2 15l10 5 10-5-10-5z"/></svg>
+        FORMAT
+      </label>
+      <div class="nm-seg-row" id="create-size-row">
+        <button type="button" class="nm-pill seg-btn" data-size="2">👤 1v1</button>
+        <button type="button" class="nm-pill seg-btn" data-size="4">👥 2v2</button>
+        <button type="button" class="nm-pill seg-btn selected" data-size="6">👥 3v3</button>
+      </div>
+
+      <label class="nm-label">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        MATCH LENGTH
+      </label>
+      <div class="nm-seg-row" id="create-dur-row">
+        <button type="button" class="nm-pill dur-btn" data-dur="120">2 min</button>
+        <button type="button" class="nm-pill dur-btn selected" data-dur="180">3 min</button>
+        <button type="button" class="nm-pill dur-btn" data-dur="300">5 min</button>
+      </div>
+
+      <label class="nm-label">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2a1 1 0 011 1v2h4a3 3 0 013 3v7a3 3 0 01-3 3H7a3 3 0 01-3-3V8a3 3 0 013-3h4V3a1 1 0 011-1zm-3 8a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm6 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg>
+        BOT LEVEL
+      </label>
+      <div class="nm-seg-row" id="create-diff-row">
+        <button type="button" class="nm-pill diff-btn" data-diff="chill">Chill</button>
+        <button type="button" class="nm-pill diff-btn selected" data-diff="pro">⭐ Pro</button>
+      </div>
+
+      <div id="create-error" class="room-error hidden" style="margin-top:8px;"></div>
+      <button id="btn-confirm-create" type="button" class="auth-cta auth-cta-login" style="margin-top:14px;">🚀 &nbsp;Create &amp; Enter Room &nbsp;›</button>
+    </div>
+  </div>
+
+  <!-- Modal: Password Prompt -->
+  <div id="modal-password" class="modal-backdrop hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-head">
+        <h3>🔒 Private Room</h3>
+        <button id="btn-close-pw" class="chip mini-btn">✕</button>
+      </div>
+      <p class="sub" style="margin-bottom:10px;">Enter password for <strong id="pw-room-label">Room</strong>:</p>
+      <div class="input-wrap">
+        <input id="pw-input" type="password" maxlength="24" placeholder="Password" />
+        <button type="button" class="eye-btn" data-target="pw-input" title="Show/hide password">👁</button>
+      </div>
+      <div id="pw-error" class="room-error hidden" style="margin-top:10px;"></div>
+      <button id="btn-confirm-pw" class="btn btn-grad-purple btn-lg" style="width:100%;margin-top:14px;">Unlock &amp; Join</button>
+    </div>
+  </div>
+
+  <!-- Modal: Pilot Profile & Stats -->
+  <div id="modal-profile" class="modal-backdrop hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-head">
+        <h3 id="profile-modal-title">Pilot Profile</h3>
+        <button id="btn-close-profile" class="chip mini-btn">✕</button>
+      </div>
+      <div id="profile-account-badge" class="sub" style="margin-bottom:8px;">Guest Session</div>
+      <label class="m-label">Display Name</label>
+      <div class="input-wrap">
+        <input id="input-name" type="text" maxlength="16" placeholder="Your nickname" />
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box"><span id="stat-trophies">0</span><small>Trophies</small></div>
+        <div class="stat-box"><span id="stat-wins">0</span><small>Wins</small></div>
+        <div class="stat-box"><span id="stat-matches">0</span><small>Matches</small></div>
+        <div class="stat-box"><span id="stat-rate">0%</span><small>Win Rate</small></div>
+      </div>
+
+      <button id="btn-save-profile" class="btn btn-grad-cyan btn-lg" style="width:100%;margin-top:14px;">Save Profile</button>
+      <button id="btn-logout" class="btn btn-tab" style="width:100%;margin-top:8px;">↪ Log Out / Switch Account</button>
+    </div>
+  </div>
+
+  <!-- Modal: Match Menu -->
+  <div id="modal-pause" class="modal-backdrop hidden">
+    <div class="modal-card glass-panel" style="text-align:center;">
+      <div class="modal-head">
+        <h3>Match Menu</h3>
+        <button id="btn-close-pause" class="chip mini-btn">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button id="btn-pause-resume" class="btn btn-grad-cyan btn-lg">▶ Resume Match</button>
+        <button id="btn-pause-bloom" class="btn btn-tab">✨ Bloom FX: OFF (Fast)</button>
+        <button id="btn-pause-lobby" class="btn btn-tab host-only">↩ Return Room to Lobby</button>
+        <button id="btn-pause-exit-drill" class="btn btn-tab hidden">↩ Exit Training</button>
+        <button id="btn-pause-leave" class="btn btn-grad-amber">Leave Room</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grand Match End: Winning Team & MVP Celebration -->
+  <div id="end-overlay" class="overlay victory-overlay hidden">
+    <canvas id="victory-confetti" aria-hidden="true"></canvas>
+    <div class="victory-rays" aria-hidden="true"></div>
+    <div id="victory-card" class="victory-card">
+      <div class="v-shine" aria-hidden="true"></div>
+
+      <div class="v-trophy-wrap" aria-hidden="true">
+        <div class="v-trophy-halo"></div>
+        <svg class="v-trophy-svg" viewBox="0 0 80 80" width="76" height="76" fill="none">
+          <defs>
+            <linearGradient id="vTrophyGold" x1="16" y1="8" x2="64" y2="66" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#fef08a"/>
+              <stop offset="0.45" stop-color="#facc15"/>
+              <stop offset="1" stop-color="#d97706"/>
+            </linearGradient>
+          </defs>
+          <path d="M24 18H13c0 12 4.5 21 13 22" stroke="url(#vTrophyGold)" stroke-width="5" stroke-linecap="round"/>
+          <path d="M56 18h11c0 12-4.5 21-13 22" stroke="url(#vTrophyGold)" stroke-width="5" stroke-linecap="round"/>
+          <path d="M22 12h36v18c0 12-8.2 21-18 21S22 42 22 30V12z" fill="url(#vTrophyGold)" stroke="#fff7ed" stroke-width="1.6"/>
+          <path d="M40 20l2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9L40 20z" fill="#fffbeb"/>
+          <rect x="35" y="50" width="10" height="10" rx="2" fill="url(#vTrophyGold)"/>
+          <path d="M26 60h28l3 9H23l3-9z" fill="url(#vTrophyGold)" stroke="#fef08a" stroke-width="1.2"/>
+          <rect x="20" y="68" width="40" height="5" rx="2.5" fill="#92400e"/>
+        </svg>
+      </div>
+
+      <div id="end-kicker" class="v-kicker">CHAMPIONS</div>
+      <h2 id="end-title" class="v-title">BLUE WINS!</h2>
+
+      <div class="v-score-banner">
+        <div class="v-sb-side v-sb-blue">
+          <span>BLUE</span>
+          <strong id="end-score-b">0</strong>
+        </div>
+        <div class="v-sb-mid" id="end-score">0 — 0</div>
+        <div class="v-sb-side v-sb-orange">
+          <strong id="end-score-o">0</strong>
+          <span>ORANGE</span>
+        </div>
+      </div>
+
+      <div id="mvp-card" class="v-mvp-card hidden">
+        <div class="v-mvp-crown" aria-hidden="true">
+          <svg viewBox="0 0 40 28" width="34" height="24" fill="none">
+            <path d="M4 22L1 6l10 8 9-12 9 12 10-8-3 16H4z" fill="url(#vTrophyGold)" stroke="#fff7ed" stroke-width="1.4" stroke-linejoin="round"/>
+            <rect x="5" y="23" width="30" height="3.5" rx="1.75" fill="#fbbf24"/>
+          </svg>
+        </div>
+        <div class="v-mvp-badge">★ MATCH MVP ★</div>
+        <div class="v-mvp-main">
+          <span id="mvp-avatar" class="v-mvp-avatar"></span>
+          <div class="v-mvp-info">
+            <div id="mvp-name" class="v-mvp-name">Player</div>
+            <div id="mvp-team-label" class="v-mvp-team">BLUE TEAM</div>
+          </div>
+        </div>
+        <div class="v-mvp-stats">
+          <div class="v-mvp-stat"><strong id="mvp-goals">0</strong><span>GOALS</span></div>
+          <div class="v-mvp-stat"><strong id="mvp-score">0</strong><span>POINTS</span></div>
+        </div>
+      </div>
+
+      <div id="victory-roster" class="v-roster"></div>
+
+      <div id="end-reward" class="reward-pill v-reward hidden">+40 TROPHIES 🏆</div>
+      <div id="end-sub" class="sub v-sub">Returning to room lobby in 30s…</div>
+
+      <div class="v-actions">
+        <button id="btn-rematch" class="btn btn-grad-cyan btn-lg host-only">↻ Rematch</button>
+        <button id="btn-end-lobby" class="btn btn-tab btn-lg host-only">Back to Lobby</button>
+        <button id="btn-end-leave" class="btn btn-grad-amber btn-lg">Leave Room</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls (auto-shown ONLY on phones/tablets; hidden on laptops!) -->
+  <div id="touch-controls" class="hidden">
+    <div class="touch-dpad">
+      <div id="t-up" class="t-btn t-arrow">▲</div>
+      <div class="touch-dpad-mid">
+        <div id="t-left" class="t-btn t-arrow">◀</div>
+        <div id="t-right" class="t-btn t-arrow">▶</div>
+      </div>
+      <div id="t-down" class="t-btn t-arrow">▼</div>
+    </div>
+    <div class="touch-btns">
+      <div id="t-cam" class="t-btn">CAM</div>
+      <div id="t-drift" class="t-btn">DRIFT</div>
+      <div id="t-boost" class="t-btn boost">BOOST</div>
+      <div id="t-jump" class="t-btn jump">JUMP</div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/main.js?v=8"></script>
+</body>
+</html>
