@@ -35,6 +35,17 @@ const stadium = createStadiumScene(canvas);
 const effects = createEffectsManager(stadium.scene);
 const audio = createAudioEngine();
 
+// Support split deployment (e.g. Vercel static frontend + Render WebSocket backend)
+const BACKEND_BASE = String(window.RA_SERVER_URL || localStorage.getItem('ra_server_url') || '').trim().replace(/\/$/, '');
+const apiUrl = (p) => (BACKEND_BASE ? `${BACKEND_BASE}${p}` : p);
+const wsUrl = () => {
+  if (BACKEND_BASE) {
+    return BACKEND_BASE.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+  }
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}`;
+};
+
 // --- DOM refs ---
 const elHud = document.getElementById('hud');
 const elPortal = document.getElementById('portal-overlay');
@@ -131,7 +142,7 @@ function loadGuestStats() {
 let stats = { trophies: 0, wins: 0, matches: 0 };
 function saveStats(didWin = null, isMvp = false) {
   if (authMode === 'account' && authToken && didWin !== null) {
-    fetch('/api/auth/profile', {
+    fetch(apiUrl('/api/auth/profile'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
       body: JSON.stringify({ recordMatch: true, win: didWin, mvp: !!isMvp }),
@@ -580,7 +591,7 @@ elFormLogin.addEventListener('submit', async (e) => {
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-pass').value;
   try {
-    const res = await fetch('/api/auth/login', {
+    const res = await fetch(apiUrl('/api/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -620,7 +631,7 @@ elFormSignup.addEventListener('submit', async (e) => {
   const password = document.getElementById('signup-pass').value;
   const confirmPassword = document.getElementById('signup-pass2').value;
   try {
-    const res = await fetch('/api/auth/signup', {
+    const res = await fetch(apiUrl('/api/auth/signup'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, displayName, password, confirmPassword }),
@@ -670,7 +681,7 @@ async function bootstrapAuth() {
     return;
   }
   try {
-    const res = await fetch('/api/auth/me', {
+    const res = await fetch(apiUrl('/api/auth/me'), {
       headers: { Authorization: `Bearer ${authToken}` },
     });
     if (!res.ok) throw new Error('expired');
@@ -806,7 +817,7 @@ document.getElementById('btn-save-profile').addEventListener('click', () => {
     renderStats();
     send({ type: 'profile', name: myName });
     if (authMode === 'account' && authToken) {
-      fetch('/api/auth/profile', {
+      fetch(apiUrl('/api/auth/profile'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ displayName: myName }),
@@ -1019,7 +1030,7 @@ elModeDrills?.addEventListener('click', () => {
 });
 
 // Fetch room limits & active rooms
-fetch('/api/info')
+fetch(apiUrl('/api/info'))
   .then((r) => r.json())
   .then((info) => {
     if (info.maxRooms) maxRooms = info.maxRooms;
@@ -1098,8 +1109,7 @@ function stepTraining(dt) {
 
 // --- WebSocket Connection ---
 function connect() {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${proto}//${location.host}`);
+  ws = new WebSocket(wsUrl());
 
   ws.onopen = () => {
     elConn.classList.remove('offline');

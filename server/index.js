@@ -284,6 +284,24 @@ function safeResolve(base, relPath) {
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
+  // Allow cross-origin API calls from a Vercel-hosted frontend
+  if (urlPath.startsWith('/api/') || urlPath === '/health') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+  }
+
+  if (urlPath === '/config.js') {
+    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end('window.RA_SERVER_URL = "";\n');
+    return;
+  }
+
   if (urlPath.startsWith('/api/auth/')) {
     handleAuthRoute(req, res, urlPath).catch((err) => {
       console.error('Auth error:', err);
