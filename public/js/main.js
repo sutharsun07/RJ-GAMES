@@ -1028,6 +1028,33 @@ elBtnCam.addEventListener('click', () => {
 });
 elBtnMute.addEventListener('click', toggleMute);
 document.getElementById('btn-hint').addEventListener('click', () => elControlsHint.classList.toggle('hidden'));
+
+// Fullscreen toggle (HUD + Navbar) with optional landscape lock on mobile!
+function isFullscreenActive() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function syncFullscreenState() {
+  document.body.classList.toggle('is-fullscreen', isFullscreenActive());
+}
+async function toggleFullscreen() {
+  try {
+    if (isFullscreenActive()) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      try { screen.orientation?.unlock?.(); } catch { }
+    } else {
+      const root = document.documentElement;
+      if (root.requestFullscreen) await root.requestFullscreen();
+      else if (root.webkitRequestFullscreen) await root.webkitRequestFullscreen();
+      try { await screen.orientation?.lock?.('landscape'); } catch { }
+    }
+  } catch { }
+  syncFullscreenState();
+}
+document.getElementById('btn-fullscreen')?.addEventListener('click', toggleFullscreen);
+document.getElementById('btn-nav-fullscreen')?.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', syncFullscreenState);
+document.addEventListener('webkitfullscreenchange', syncFullscreenState);
 elBtnResetBall.addEventListener('click', () => {
   if (localTrainingActive) startTrainingDrill(trainingIndex);
   else send({ type: 'reset_ball' });
