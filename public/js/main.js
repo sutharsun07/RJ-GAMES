@@ -478,8 +478,17 @@ function applySignedInUser(user, token, remember = true) {
   authPlayerUid = user.playerUid || '';
   myName = user.displayName || authUsername.split('@')[0] || 'Player';
   stats = user.stats || { trophies: 0, wins: 0, matches: 0 };
-  if (remember) localStorage.setItem('ra_token', token);
-  else localStorage.removeItem('ra_token');
+  if (remember) {
+    localStorage.setItem('ra_token', token);
+    localStorage.setItem('ra_auth_mode', 'account');
+    localStorage.setItem('ra_email', authUsername);
+    localStorage.setItem('ra_account_stats', JSON.stringify(stats));
+  } else {
+    localStorage.removeItem('ra_token');
+    localStorage.removeItem('ra_auth_mode');
+    localStorage.removeItem('ra_email');
+    localStorage.removeItem('ra_account_stats');
+  }
   localStorage.setItem('ra_name', myName);
   renderStats();
   showPortalView('hub');
@@ -660,7 +669,10 @@ document.getElementById('btn-guest').addEventListener('click', () => {
   authUsername = '';
   authToken = '';
   localStorage.removeItem('ra_token');
+  localStorage.removeItem('ra_email');
+  localStorage.removeItem('ra_account_stats');
   localStorage.removeItem('ra_stats');
+  localStorage.setItem('ra_auth_mode', 'guest');
   let guestName = localStorage.getItem('ra_guest_name');
   if (!guestName) {
     guestName = pickRandomFootballer();
@@ -672,27 +684,68 @@ document.getElementById('btn-guest').addEventListener('click', () => {
   showPortalView('hub');
 });
 
-// Try auto-login on load if a valid token is stored
+// Restore saved Guest or Account session across reloads (without kicking on temporary network/sleep errors!)
 async function bootstrapAuth() {
+  const savedMode = localStorage.getItem('ra_auth_mode');
+
   if (!authToken) {
+    if (savedMode === 'guest') {
+      authMode = 'guest';
+      let guestName = localStorage.getItem('ra_guest_name');
+      if (!guestName) {
+        guestName = pickRandomFootballer();
+        localStorage.setItem('ra_guest_name', guestName);
+      }
+      myName = guestName;
+      stats = loadGuestStats();
+      renderStats();
+      showPortalView('hub');
+      return;
+    }
     authMode = 'none';
     renderStats();
     showPortalView('auth');
     return;
   }
+
+  // Optimistically restore saved account immediately so reloads never flash/kick to Login
+  authMode = 'account';
+  authUsername = localStorage.getItem('ra_email') || '';
+  myName = localStorage.getItem('ra_name') || authUsername.split('@')[0] || 'Player';
+  try {
+    const cached = JSON.parse(localStorage.getItem('ra_account_stats') || '{}');
+    stats = {
+      trophies: Number(cached.trophies) || 0,
+      wins: Number(cached.wins) || 0,
+      matches: Number(cached.matches) || 0,
+    };
+  } catch {
+    stats = { trophies: 0, wins: 0, matches: 0 };
+  }
+  renderStats();
+  showPortalView('hub');
+
   try {
     const res = await fetch(apiUrl('/api/auth/me'), {
       headers: { Authorization: `Bearer ${authToken}` },
     });
-    if (!res.ok) throw new Error('expired');
+    if (res.status === 401) {
+      // Token explicitly rejected by server — sign out cleanly
+      authToken = '';
+      authMode = 'none';
+      localStorage.removeItem('ra_token');
+      localStorage.removeItem('ra_auth_mode');
+      localStorage.removeItem('ra_email');
+      localStorage.removeItem('ra_account_stats');
+      renderStats();
+      showPortalView('auth');
+      return;
+    }
+    if (!res.ok) return; // Temporary 5xx / waking up — stay signed in
     const data = await res.json();
-    applySignedInUser(data.user, authToken);
+    if (data?.user) applySignedInUser(data.user, authToken, true);
   } catch {
-    authToken = '';
-    localStorage.removeItem('ra_token');
-    authMode = 'none';
-    renderStats();
-    showPortalView('auth');
+    // Temporary network error / Render waking up — keep session alive!
   }
 }
 bootstrapAuth();
@@ -834,6 +887,9 @@ function performLogout() {
   authUsername = '';
   authPlayerUid = '';
   localStorage.removeItem('ra_token');
+  localStorage.removeItem('ra_auth_mode');
+  localStorage.removeItem('ra_email');
+  localStorage.removeItem('ra_account_stats');
   renderStats();
   showPortalView('auth');
 }
