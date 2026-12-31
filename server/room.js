@@ -1,4 +1,4 @@
-// Authoritative multiplayer match room for Rocket Arena WiFi.
+// Authoritative multiplayer match room for RJ Arena.
 // Runs at 60 Hz physics, broadcasts 30 Hz compact state snapshots, records a 3-second
 // ring buffer for slow-motion goal replays (0.4x), manages kickoffs, overtime, bots & freeplay.
 

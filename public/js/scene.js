@@ -1,4 +1,4 @@
-// Upgraded Three.js Championship Stadium Scene for Rocket Arena WiFi.
+// Upgraded Three.js Championship Stadium Scene for RJ Arena.
 // Includes: PMREM studio reflections, UnrealBloomPass post-processing, twilight sky dome + stars,
 // volumetric floodlight shafts, animated LED ribbon boards, detailed turf w/ bump map,
 // metallic rocket ball w/ bump/roughness maps, holographic boost pads w/ light pillars,
@@ -561,7 +561,7 @@ function makeSideBannerTexture(isRight) {
   ctx.fillStyle = '#ffffff';
   if (isRight) {
     ctx.font = 'italic 900 84px system-ui, sans-serif';
-    ctx.fillText('ROCKET', w / 2, 92);
+    ctx.fillText('RJ', w / 2, 92);
     ctx.fillStyle = '#38bdf8';
     ctx.fillText('ARENA', w / 2, 174);
   } else {
@@ -1144,7 +1144,7 @@ export function createStadiumScene(canvas) {
     padMeshes.push({ group, orb, pillar, ring, big: p.big });
   }
 
-  // --- RJ Crown Rocket Arena Soccer Ball + Orbiting Cyan Swirl Arcs ---
+  // --- RJ Crown RJ Arena Soccer Ball + Orbiting Cyan Swirl Arcs ---
   const ballTex = makeBallTextures();
   const ballMat = new THREE.MeshStandardMaterial({
     map: ballTex.map,

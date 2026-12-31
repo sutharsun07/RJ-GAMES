@@ -1,4 +1,4 @@
--- Rocket Arena — Supabase Postgres Schema
+-- RJ Arena — Supabase Postgres Schema
 -- Paste this into your Supabase Dashboard → SQL Editor → Run
 
 -- Auto-incrementing player UID sequence: RJ1, RJ2, RJ3, ...

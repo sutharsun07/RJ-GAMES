@@ -1,4 +1,4 @@
-// Smart Rocket Arena AI bot controller (for 1vBot, filling 2v2/3v3 teams, and quick solo testing).
+// Smart RJ Arena AI bot controller (for 1vBot, filling 2v2/3v3 teams, and quick solo testing).
 
 import { ARENA, BOOST_PADS, TEAM_BLUE } from '../shared/constants.js';
 import { clamp, dot, getCarBasis, len } from '../shared/math.js';

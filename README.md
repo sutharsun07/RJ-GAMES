@@ -1,4 +1,4 @@
-# Rocket Arena — WiFi LAN Multiplayer
+# RJ Arena — WiFi LAN Multiplayer
 
 A browser-based 3D car football game inspired by [`gallmerci/rocket-arena`](https://github.com/gallmerci/rocket-arena), built to run directly on your local WiFi server with **zero installs** on player phones, tablets, or laptops.
 

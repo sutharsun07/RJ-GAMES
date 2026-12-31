@@ -1,4 +1,4 @@
-// Upgraded Stylized Octane-Class Rocket Arena Car
+// Upgraded Stylized Octane-Class RJ Arena Car
 // Metallic reflective clearcoat paint, aero splitter & side skirts, hood scoop, wheel arches,
 // glowing neon underglow, bloom headlights & taillight bar, spoke alloy rims w/ glow rings,
 // dual chrome exhausts, layered plasma boost cones, and supersonic Mach shock-cone!

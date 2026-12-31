@@ -1,4 +1,4 @@
-// Rocket Arena WiFi LAN Server
+// RJ Arena WiFi LAN Server
 // Serves static client files + local Three.js/addons (zero internet required!)
 // Hosts up to 5 independent authoritative 60 Hz WebSocket rooms with:
 //   - 6-character Room IDs
@@ -461,7 +461,7 @@ wss.on('connection', (ws) => {
 server.listen(PORT, HOST, () => {
   const lans = getLanAddresses();
   console.log('\n========================================');
-  console.log('   🚀 ROCKET ARENA — WiFi LAN Server');
+  console.log('   🚀 RJ ARENA — WiFi LAN Server');
   console.log(`   Rooms: up to ${MAX_ROOMS} (6-char IDs + optional pw)`);
   console.log(`   Auth DB: ${getAuthBackendLabel()}`);
   console.log('========================================');

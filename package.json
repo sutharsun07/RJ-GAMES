@@ -1,7 +1,7 @@
 {
   "name": "rocket-arena-wifi",
   "version": "1.0.0",
-  "description": "LAN/WiFi multiplayer Rocket Arena car football game",
+  "description": "LAN/WiFi multiplayer RJ Arena car football game",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",

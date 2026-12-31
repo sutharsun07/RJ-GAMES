@@ -1,4 +1,4 @@
-// Rocket Arena WiFi — Main Client Orchestrator
+// RJ Arena — Main Client Orchestrator
 // Clean multi-view flow: Rooms Hub -> Create/Join (6-char ID + optional password) ->
 // Dedicated Room Lobby (host controls, Blue/Orange teams, copyable code) -> 3D Match & Replay.
 // Plus local Pilot Profile stats (Trophies +40/win), Freeplay, and 5 zero-latency Training Drills.
@@ -24,7 +24,7 @@ import {
   stepBoostPads,
   stepCar,
 } from '/shared/physics.js';
-import { createStadiumScene } from './scene.js?v=2';
+import { createStadiumScene } from './scene.js?v=3';
 import { createCarMesh } from './carMesh.js';
 import { createEffectsManager } from './effects.js';
 import { createAudioEngine } from './audio.js?v=3';
