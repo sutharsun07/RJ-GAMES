@@ -610,12 +610,13 @@ function buildStadiumEnvironmentMap(renderer) {
 }
 
 export function createStadiumScene(canvas) {
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1 : 1.25));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = isMobile ? THREE.BasicShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
 
@@ -723,7 +724,8 @@ export function createStadiumScene(canvas) {
   const sun = new THREE.DirectionalLight('#fff8e8', 2.2);
   sun.position.set(32, 62, 24);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  const shadowRes = isMobile ? 512 : 1024;
+  sun.shadow.mapSize.set(shadowRes, shadowRes);
   sun.shadow.camera.near = 10;
   sun.shadow.camera.far = 165;
   sun.shadow.camera.left = -52;

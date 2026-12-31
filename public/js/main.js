@@ -24,7 +24,7 @@ import {
   stepBoostPads,
   stepCar,
 } from '/shared/physics.js';
-import { createStadiumScene } from './scene.js?v=3';
+import { createStadiumScene } from './scene.js?v=4';
 import { createCarMesh } from './carMesh.js';
 import { createEffectsManager } from './effects.js';
 import { createAudioEngine } from './audio.js?v=3';
@@ -396,12 +396,35 @@ function formatClock(sec) {
   return `${m}:${r < 10 ? '0' : ''}${r}`;
 }
 
+let lastBoostInt = -1;
+let lastBoostTier = -1;
+let lastSpeedInt = -1;
+let lastSupersonic = null;
+let lastInputKey = '';
+
 function updateBoostGauge(amount, boostTier) {
   const v = Math.max(0, Math.min(100, Math.round(amount)));
+  if (v === lastBoostInt && boostTier === lastBoostTier) return;
+  lastBoostInt = v;
+  lastBoostTier = boostTier;
   elBoostNum.textContent = v;
   const circ = 314.16;
   elBoostArc.style.strokeDashoffset = String(circ * (1 - v / 100));
   elBoostArc.style.stroke = boostTier === 2 ? '#00e5ff' : v > 30 ? '#ffbe0b' : '#ef4444';
+}
+
+function updateSpeedHud(speedMs, boostTier) {
+  const kmh = Math.round(speedMs * 3.6);
+  if (kmh !== lastSpeedInt) {
+    lastSpeedInt = kmh;
+    elSpeedVal.textContent = kmh;
+  }
+  const sup = boostTier === 2;
+  if (sup !== lastSupersonic) {
+    lastSupersonic = sup;
+    elSpeedPill.classList.toggle('supersonic', sup);
+    elSpeedVignette?.classList.toggle('active', sup);
+  }
 }
 
 function send(obj) {
@@ -1715,9 +1738,7 @@ function animate(now) {
 
     const spd = Math.hypot(trainingCar.vel.x, trainingCar.vel.y, trainingCar.vel.z);
     updateBoostGauge(trainingCar.boost, trainingCar.boostTier);
-    elSpeedVal.textContent = Math.round(spd * 3.6);
-    elSpeedPill.classList.toggle('supersonic', trainingCar.boostTier === 2);
-    elSpeedVignette?.classList.toggle('active', trainingCar.boostTier === 2);
+    updateSpeedHud(spd, trainingCar.boostTier);
     audio.updateCar(Math.min(1, spd / CAR_CFG.maxBoostSpeed), trainingCar.boostTier, true);
 
     updateCarCamera(cm.root.position, cm.root.quaternion, spd, stadium.ballMesh.position, dt);
@@ -1729,8 +1750,10 @@ function animate(now) {
   if (ws && ws.readyState === 1 && serverState && serverState.phase !== 'lobby' && serverState.phase !== 'ended') {
     const inp = inputCtrl.readInput();
     if (inp.jumpPressed) lastJumpEdge = true;
-    if (now - lastInputSentAt > 16 || inp.jumpPressed) {
+    const key = `${inp.throttle.toFixed(2)},${inp.steer.toFixed(2)},${inp.airPitch.toFixed(2)},${inp.boost?1:0},${inp.jump?1:0},${inp.powerslide?1:0},${inp.airRoll?1:0}`;
+    if (lastJumpEdge || (key !== lastInputKey && now - lastInputSentAt > 20) || now - lastInputSentAt > 50) {
       lastInputSentAt = now;
+      lastInputKey = key;
       ws.send(JSON.stringify({ type: 'input', input: { ...inp, jumpPressed: lastJumpEdge } }));
       lastJumpEdge = false;
     }
@@ -1749,7 +1772,7 @@ function animate(now) {
         cm.root.position.copy(targetPos);
         cm.root.quaternion.copy(tmpQuat);
       } else {
-        const lerpF = 1 - Math.exp(-22 * dt);
+        const lerpF = 1 - Math.exp(-18 * dt);
         cm.root.position.lerp(targetPos, lerpF);
         cm.root.quaternion.slerp(tmpQuat, lerpF);
       }
@@ -1771,9 +1794,9 @@ function animate(now) {
     stadium.ballMesh.visible = bVis;
     tmpBallTarget.set(b.p[0], b.p[1], b.p[2]);
     if (stadium.ballMesh.position.distanceTo(tmpBallTarget) > 10) stadium.ballMesh.position.copy(tmpBallTarget);
-    else stadium.ballMesh.position.lerp(tmpBallTarget, 1 - Math.exp(-24 * dt));
+    else stadium.ballMesh.position.lerp(tmpBallTarget, 1 - Math.exp(-20 * dt));
     tmpBallQuat.set(b.q[0], b.q[1], b.q[2], b.q[3]);
-    stadium.ballMesh.quaternion.slerp(tmpBallQuat, 1 - Math.exp(-24 * dt));
+    stadium.ballMesh.quaternion.slerp(tmpBallQuat, 1 - Math.exp(-20 * dt));
     if (bVis && b.v) effects.onBallTrail(stadium.ballMesh.position, Math.hypot(b.v[0], b.v[1], b.v[2]), -1, timeSec);
     stadium.updateBallIndicator(stadium.ballMesh.position, bVis);
     stadium.updatePads(serverState.pads, timeSec);
@@ -1822,9 +1845,7 @@ function animate(now) {
     } else if (localPos && localQuat) {
       updateCarCamera(localPos, localQuat, localSpd, stadium.ballMesh.position, dt);
       updateBoostGauge(localBoost, localTier);
-      elSpeedVal.textContent = Math.round(localSpd * 3.6);
-      elSpeedPill.classList.toggle('supersonic', localTier === 2);
-      elSpeedVignette?.classList.toggle('active', localTier === 2);
+      updateSpeedHud(localSpd, localTier);
       audio.updateCar(Math.min(1, localSpd / CAR_CFG.maxBoostSpeed), localTier, true);
     }
   } else {
