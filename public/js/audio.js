@@ -187,5 +187,9 @@ export function createAudioEngine() {
       });
       setTimeout(() => noiseBurst(0.55, 1600, 0.16), 340);
     },
+    playQuickChat() {
+      tone(660, 880, 0.08, 'sine', 0.075);
+      setTimeout(() => tone(990, 1080, 0.09, 'sine', 0.055), 55);
+    },
   };
 }

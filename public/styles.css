@@ -1945,6 +1945,134 @@ input:-webkit-autofill:focus {
 #tab-board th { text-align: left; color: var(--muted); font-size: 11px; padding: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
 #tab-board td { padding: 7px 6px; font-weight: 700; }
 
+/* --- Rank Tier Badges (Bronze → Silver → Gold → Diamond → Legend) --- */
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.rank-badge-sm { font-size: 9.5px; padding: 2px 7px; }
+
+.profile-rank-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(5, 13, 34, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.prb-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.prb-next { font-size: 11px; font-weight: 700; color: #cbd5e1; }
+.prb-track { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.prb-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+  transition: width 0.35s ease;
+}
+
+/* --- Quick Chat Feed & Picker --- */
+.qc-feed {
+  position: fixed;
+  top: 96px;
+  left: 16px;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  max-width: min(300px, 78vw);
+}
+.qc-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(6, 16, 40, 0.90);
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  animation: qcSlideIn 0.22s ease-out both;
+}
+.qc-msg.is-orange { border-color: rgba(251, 146, 60, 0.78); }
+.qc-msg.fade-out { opacity: 0; transform: translateX(-14px); transition: opacity 0.35s ease, transform 0.35s ease; }
+.qc-name { color: #7dd3fc; font-weight: 900; }
+.qc-msg.is-orange .qc-name { color: #fdba74; }
+.qc-emoji { font-size: 15px; line-height: 1; }
+@keyframes qcSlideIn {
+  0% { opacity: 0; transform: translateX(-18px) scale(0.94); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.qc-drawer {
+  position: fixed;
+  top: 92px;
+  left: 16px;
+  z-index: 26;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(6, 16, 40, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.qc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 197, 255, 0.28);
+  background: rgba(14, 30, 68, 0.85);
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s, border-color 0.15s;
+}
+.qc-btn:hover { border-color: #38bdf8; transform: translateY(-1px); }
+.qc-btn:active { transform: scale(0.95); }
+.qc-key {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+.qc-lobby-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  padding-top: 6px;
+}
+.qc-lobby-bar .qc-btn { font-size: 11px; padding: 4px 9px; }
+
+@media (max-width: 780px) {
+  .qc-feed { top: 102px; left: max(10px, env(safe-area-inset-left)); max-width: 68vw; }
+  .qc-msg { font-size: 11px; padding: 4px 9px; }
+  .qc-drawer { top: 96px; left: max(10px, env(safe-area-inset-left)); }
+  .qc-key { display: none; }
+  #nav-rank-badge { display: none; }
+}
+
 /* Mobile Touch Controls: Translucent Analog Joystick + Action Buttons (touch devices ONLY) */
 #touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 18; }
 .touch-joystick {

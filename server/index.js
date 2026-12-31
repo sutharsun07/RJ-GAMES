@@ -444,6 +444,9 @@ wss.on('connection', (ws) => {
       case 'reset_ball':
         activeRoom?.resetFreeplayBall();
         break;
+      case 'quick_chat':
+        activeRoom?.broadcastQuickChat(clientId, msg.chatId);
+        break;
       case 'ping':
         sendTo(clientId, { type: 'pong', t: msg.t });
         break;

@@ -8,8 +8,11 @@ import {
   ARENA,
   CAR_ACCENTS,
   CAR_CFG,
+  QUICK_CHATS,
+  RANK_TIERS,
   TEAM_BLUE,
   TRAINING_DRILLS,
+  getRankTier,
   pickRandomFootballer,
 } from '/shared/constants.js';
 import { checkGoalScored } from '/shared/arena.js';
@@ -27,7 +30,7 @@ import {
 import { createStadiumScene } from './scene.js?v=4';
 import { createCarMesh } from './carMesh.js';
 import { createEffectsManager } from './effects.js';
-import { createAudioEngine } from './audio.js?v=3';
+import { createAudioEngine } from './audio.js?v=4';
 import { createInputController } from './input.js?v=2';
 
 const canvas = document.getElementById('game-canvas');
@@ -160,7 +163,36 @@ function saveStats(didWin = null, isMvp = false) {
   }
   renderStats();
 }
+function rankBadgeHtml(trophies, compact = true) {
+  const r = getRankTier(trophies);
+  const label = compact ? r.short : r.name;
+  return `<span class="rank-badge${compact ? ' rank-badge-sm' : ''}" style="color:${r.color};background:${r.bg};border-color:${r.border};" title="${r.name} (${r.trophies} trophies)">${r.icon} ${label}</span>`;
+}
+
 function renderStats() {
+  const rank = getRankTier(stats.trophies);
+  const elNavRank = document.getElementById('nav-rank-badge');
+  if (elNavRank) {
+    elNavRank.textContent = `${rank.icon} ${rank.short}`;
+    elNavRank.style.color = rank.color;
+    elNavRank.style.background = rank.bg;
+    elNavRank.style.borderColor = rank.border;
+    elNavRank.title = `${rank.name} Rank`;
+  }
+  const elProfRank = document.getElementById('profile-rank-badge');
+  const elProfNext = document.getElementById('profile-rank-next');
+  const elProfFill = document.getElementById('profile-rank-fill');
+  if (elProfRank && elProfNext && elProfFill) {
+    elProfRank.textContent = `${rank.icon} ${rank.name}`;
+    elProfRank.style.color = rank.color;
+    elProfRank.style.background = rank.bg;
+    elProfRank.style.borderColor = rank.border;
+    const nextTier = RANK_TIERS.find((t) => t.min > rank.trophies);
+    elProfNext.textContent = nextTier
+      ? `${rank.trophies} / ${nextTier.min} to ${nextTier.name}`
+      : 'MAX RANK REACHED';
+    elProfFill.style.width = `${rank.progress}%`;
+  }
   elNavTrophy.textContent = `🏆 ${stats.trophies}`;
   const tag = authMode === 'account' ? myName : `${myName} (Guest)`;
   elNavName.textContent = authMode === 'none' ? 'Sign In' : tag;
@@ -176,6 +208,7 @@ function renderStats() {
       ? `Signed in as ${authUsername} (Supabase)`
       : 'Guest session (saved on this device)';
   }
+  if (currentRoomId) send({ type: 'profile', trophies: stats.trophies });
 }
 
 // --- Client State ---
@@ -432,7 +465,7 @@ function send(obj) {
 }
 
 function myProfile() {
-  return { name: myName, color: myColor, team: myTeam };
+  return { name: myName, color: myColor, team: myTeam, trophies: stats.trophies };
 }
 
 function updateHostVisibility() {
@@ -1078,6 +1111,62 @@ document.getElementById('btn-fullscreen')?.addEventListener('click', toggleFulls
 document.getElementById('btn-nav-fullscreen')?.addEventListener('click', toggleFullscreen);
 document.addEventListener('fullscreenchange', syncFullscreenState);
 document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+
+// --- Quick Chat System (Keys 1–6 on laptop, 💬 drawer & lobby bar on mobile!) ---
+const elQcFeed = document.getElementById('qc-feed');
+const elQcDrawer = document.getElementById('qc-drawer');
+const elQcLobbyBar = document.getElementById('qc-lobby-bar');
+const elBtnQc = document.getElementById('btn-qc');
+let lastQcSentAt = 0;
+
+function sendQuickChat(chatId) {
+  if (!currentRoomId) return;
+  const now = performance.now();
+  if (now - lastQcSentAt < 900) return;
+  lastQcSentAt = now;
+  send({ type: 'quick_chat', chatId });
+  elQcDrawer?.classList.add('hidden');
+}
+
+function showQuickChatMessage(msg) {
+  if (!elQcFeed) return;
+  const div = document.createElement('div');
+  div.className = 'qc-msg' + (msg.team === 1 ? ' is-orange' : '');
+  div.innerHTML = `<span class="qc-name">${escapeHtml(msg.name || 'Pilot')}:</span> <span>${escapeHtml(msg.text || '')}</span> <span class="qc-emoji">${escapeHtml(msg.emoji || '')}</span>`;
+  elQcFeed.appendChild(div);
+  while (elQcFeed.children.length > 4) elQcFeed.firstElementChild.remove();
+  audio.playQuickChat();
+  setTimeout(() => {
+    div.classList.add('fade-out');
+    setTimeout(() => div.remove(), 380);
+  }, 4200);
+}
+
+function populateQuickChatButtons(container) {
+  if (!container) return;
+  container.innerHTML = '';
+  for (const q of QUICK_CHATS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'qc-btn';
+    b.innerHTML = `<span class="qc-key">${q.key}</span><span>${q.emoji} ${q.text}</span>`;
+    b.addEventListener('click', () => {
+      audio.unlock();
+      sendQuickChat(q.id);
+    });
+    container.appendChild(b);
+  }
+}
+populateQuickChatButtons(elQcDrawer);
+populateQuickChatButtons(elQcLobbyBar);
+
+elBtnQc?.addEventListener('click', () => elQcDrawer?.classList.toggle('hidden'));
+window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (!currentRoomId) return;
+  const m = /^Digit([1-6])$/.exec(e.code);
+  if (m) sendQuickChat(Number(m[1]));
+});
 elBtnResetBall.addEventListener('click', () => {
   if (localTrainingActive) startTrainingDrill(trainingIndex);
   else send({ type: 'reset_ball' });
@@ -1273,6 +1362,8 @@ function connect() {
       currentHostId = msg.hostId || currentHostId;
       renderLobby(msg);
       updateHostVisibility();
+    } else if (msg.type === 'quick_chat') {
+      showQuickChatMessage(msg);
     } else if (msg.type === 'pong') {
       pingMs = Math.max(1, Math.round(performance.now() - msg.t));
       if (elPingVal) elPingVal.textContent = `${pingMs}ms`;
@@ -1395,9 +1486,10 @@ function renderLobby(lobby) {
       : p.isBot
         ? '<span class="bot-badge">BOT</span>'
         : '';
-    item.innerHTML = `<span class="rl-player-left"><span class="rl-avatar-dot" ${ringStyle}>${avatarSvg}</span><span class="rl-player-name">${escapeHtml(p.name)}${you}</span></span>${badge}`;
+    const rankHtml = p.isBot ? '' : rankBadgeHtml(p.id === myId ? stats.trophies : (p.trophies || 0), true);
+    item.innerHTML = `<span class="rl-player-left"><span class="rl-avatar-dot" ${ringStyle}>${avatarSvg}</span><span class="rl-player-name">${escapeHtml(p.name)}${you}</span>${rankHtml}</span>${badge}`;
     (p.team === 0 ? elListBlue : elListOrange).appendChild(item);
-    tabRows.push(`<tr><td>${escapeHtml(p.name)}${youPlain}</td><td style="color:${p.team === 0 ? '#60a5fa' : '#fb923c'}">${p.team === 0 ? 'BLUE' : 'ORANGE'}</td><td>${p.goals}</td><td>${p.score}</td></tr>`);
+    tabRows.push(`<tr><td>${escapeHtml(p.name)}${youPlain} ${rankHtml}</td><td style="color:${p.team === 0 ? '#60a5fa' : '#fb923c'}">${p.team === 0 ? 'BLUE' : 'ORANGE'}</td><td>${p.goals}</td><td>${p.score}</td></tr>`);
   }
   elTabBody.innerHTML = tabRows.join('');
   updateSwatchStates();
@@ -1427,7 +1519,8 @@ function renderLiveScoreboard(carsObj) {
     const you = p.id === myId ? ' (you)' : '';
     const teamColor = p.team === 0 ? '#60a5fa' : '#fb923c';
     const teamName = p.team === 0 ? 'BLUE' : 'ORANGE';
-    return `<tr><td>${escapeHtml(p.name)}${you}</td><td style="color:${teamColor}">${teamName}</td><td>${p.goals ?? 0}</td><td>${p.score ?? 0}</td></tr>`;
+    const rankHtml = p.bot ? '' : rankBadgeHtml(p.id === myId ? stats.trophies : (p.trophies || 0), true);
+    return `<tr><td>${escapeHtml(p.name)}${you} ${rankHtml}</td><td style="color:${teamColor}">${teamName}</td><td>${p.goals ?? 0}</td><td>${p.score ?? 0}</td></tr>`;
   }).join('');
 }
 
@@ -1488,7 +1581,8 @@ function syncPhaseUI(st) {
       mvpAv.textContent = (mvp.name || '?').slice(0, 1).toUpperCase();
       document.getElementById('mvp-name').textContent = `${mvp.name || 'Pilot'}${mvp.id === myId ? ' (YOU)' : ''}`;
       const mvpTeamEl = document.getElementById('mvp-team-label');
-      mvpTeamEl.textContent = mvp.team === 0 ? 'BLUE TEAM' : 'ORANGE TEAM';
+      const mvpRank = !mvp.bot ? ` • ${getRankTier(mvp.id === myId ? stats.trophies : (mvp.trophies || 0)).icon} ${getRankTier(mvp.id === myId ? stats.trophies : (mvp.trophies || 0)).name.toUpperCase()}` : '';
+      mvpTeamEl.textContent = (mvp.team === 0 ? 'BLUE TEAM' : 'ORANGE TEAM') + mvpRank;
       mvpTeamEl.classList.toggle('is-orange', mvp.team === 1);
       document.getElementById('mvp-goals').textContent = String(mvp.goals ?? 0);
       document.getElementById('mvp-score').textContent = String(mvp.score ?? 0);

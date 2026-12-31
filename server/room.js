@@ -9,6 +9,7 @@ import {
   CAR_DIM,
   KICKOFF_SPAWNS,
   MATCH_CFG,
+  QUICK_CHATS,
   TEAM_BLUE,
   TEAM_ORANGE,
   pickRandomFootballer,
@@ -147,14 +148,16 @@ export class GameRoom {
     const team = profile.team === 0 || profile.team === 1 ? profile.team : autoTeam;
     const name = (profile.name || existing?.name || pickRandomFootballer()).slice(0, 16).trim() || pickRandomFootballer();
     const color = this.pickFreeColor(profile.color, team, clientId);
+    const trophies = Math.max(0, Math.min(999999, Math.round(Number(profile.trophies) || 0)));
 
-    this.clients.set(clientId, { id: clientId, name, team, color, ready: false });
+    this.clients.set(clientId, { id: clientId, name, team, color, ready: false, trophies, lastChatAt: 0 });
     if (!this.hostId || !this.clients.has(this.hostId)) {
       this.hostId = clientId;
     }
     this.lastActivityAt = Date.now();
 
     const car = createCar(clientId, team, name, color, false);
+    car.trophies = trophies;
     this.cars.set(clientId, car);
     this.placeCarAtSpawn(car, this.getTeamSlot(car));
     car.controlsLocked = this.phase === 'kickoff' || this.phase === 'ended';
@@ -196,7 +199,34 @@ export class GameRoom {
     if (typeof patch.ready === 'boolean') {
       client.ready = patch.ready;
     }
+    if (patch.trophies !== undefined) {
+      const tr = Math.max(0, Math.min(999999, Math.round(Number(patch.trophies) || 0)));
+      client.trophies = tr;
+      car.trophies = tr;
+    }
     this.broadcastLobbyState();
+  }
+
+  broadcastQuickChat(clientId, chatId) {
+    const client = this.clients.get(clientId);
+    const car = this.cars.get(clientId);
+    if (!client || !car) return;
+    const now = Date.now();
+    if (now - (client.lastChatAt || 0) < 900) return; // gentle anti-spam cooldown
+    const item = QUICK_CHATS.find((q) => q.id === Number(chatId));
+    if (!item) return;
+    client.lastChatAt = now;
+    this.lastActivityAt = now;
+    this.broadcast({
+      type: 'quick_chat',
+      id: clientId,
+      name: car.name,
+      team: car.team,
+      chatId: item.id,
+      text: item.text,
+      emoji: item.emoji,
+      ts: now,
+    });
   }
 
   removePlayer(clientId) {
@@ -731,6 +761,7 @@ export class GameRoom {
         bot: car.isBot,
         goals: car.goals,
         score: car.score,
+        trophies: car.trophies || 0,
       };
     }
 
@@ -783,6 +814,7 @@ export class GameRoom {
       ready: this.clients.get(c.id)?.ready ?? c.isBot,
       goals: c.goals,
       score: c.score,
+      trophies: c.trophies || 0,
     }));
     return {
       type: 'lobby',

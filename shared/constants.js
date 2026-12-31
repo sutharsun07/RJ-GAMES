@@ -288,3 +288,34 @@ export const TRAINING_DRILLS = [
     ball: { x: -1.5, y: 1.6, z: -14, vx: 1.2, vy: 1.8, vz: 14 },
   },
 ];
+
+// Quick Chat callouts (keys 1–6 on laptop, tap 💬 drawer on mobile)
+export const QUICK_CHATS = [
+  { id: 1, key: '1', text: 'Nice Shot!', emoji: '🔥' },
+  { id: 2, key: '2', text: 'What a Save!', emoji: '🧤' },
+  { id: 3, key: '3', text: 'Sorry!', emoji: '😅' },
+  { id: 4, key: '4', text: 'Defending...', emoji: '🛡️' },
+  { id: 5, key: '5', text: 'Great Pass!', emoji: '⚡' },
+  { id: 6, key: '6', text: 'GG!', emoji: '🏆' },
+];
+
+// Trophy Rank Tiers (Bronze → Silver → Gold → Diamond → Legend)
+export const RANK_TIERS = [
+  { name: 'Bronze', short: 'BRZ', min: 0, max: 100, icon: '🥉', color: '#e5a365', bg: 'rgba(180, 83, 9, 0.28)', border: 'rgba(217, 119, 6, 0.65)' },
+  { name: 'Silver', short: 'SLV', min: 100, max: 250, icon: '🥈', color: '#e2e8f0', bg: 'rgba(100, 116, 139, 0.30)', border: 'rgba(203, 213, 225, 0.65)' },
+  { name: 'Gold', short: 'GLD', min: 250, max: 500, icon: '🥇', color: '#fde047', bg: 'rgba(161, 98, 7, 0.32)', border: 'rgba(250, 204, 21, 0.72)' },
+  { name: 'Diamond', short: 'DIA', min: 500, max: 900, icon: '💎', color: '#7dd3fc', bg: 'rgba(3, 105, 161, 0.34)', border: 'rgba(56, 189, 248, 0.78)' },
+  { name: 'Legend', short: 'LGD', min: 900, max: null, icon: '👑', color: '#f5d0fe', bg: 'rgba(134, 25, 143, 0.38)', border: 'rgba(232, 121, 249, 0.85)' },
+];
+
+export function getRankTier(trophies = 0) {
+  const t = Math.max(0, Number(trophies) || 0);
+  let tier = RANK_TIERS[0];
+  for (const r of RANK_TIERS) {
+    if (t >= r.min) tier = r;
+  }
+  const progress = tier.max === null
+    ? 100
+    : Math.max(0, Math.min(100, Math.round(((t - tier.min) / (tier.max - tier.min)) * 100)));
+  return { ...tier, trophies: t, progress };
+}
