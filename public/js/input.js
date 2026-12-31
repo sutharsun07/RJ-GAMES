@@ -22,14 +22,13 @@ export function createInputController(callbacks = {}) {
     || navigator.maxTouchPoints > 0
     || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const touch = {
-    up: false,
-    down: false,
-    left: false,
-    right: false,
+    x: 0,
+    y: 0,
     boost: false,
     jump: false,
     powerslide: false,
   };
+  let resetJoystick = () => { };
 
   const onKeyDown = (e) => {
     // Don't hijack typing inside name input!
@@ -117,14 +116,80 @@ export function createInputController(callbacks = {}) {
       el.addEventListener('touchcancel', release);
     };
 
-    bindBtn('t-up', () => { touch.up = true; }, () => { touch.up = false; });
-    bindBtn('t-down', () => { touch.down = true; }, () => { touch.down = false; });
-    bindBtn('t-left', () => { touch.left = true; }, () => { touch.left = false; });
-    bindBtn('t-right', () => { touch.right = true; }, () => { touch.right = false; });
     bindBtn('t-jump', () => { touch.jump = true; jumpPressedPending = true; }, () => { touch.jump = false; });
     bindBtn('t-boost', () => { touch.boost = true; }, () => { touch.boost = false; });
     bindBtn('t-drift', () => { touch.powerslide = true; }, () => { touch.powerslide = false; });
     bindBtn('t-cam', () => { callbacks.onToggleBallCam?.(); }, () => { });
+
+    // Smooth 360° multi-touch translucent analog joystick
+    const joy = document.getElementById('touch-joystick');
+    const knob = document.getElementById('touch-knob');
+    if (joy && knob) {
+      let activeId = null;
+
+      const updateFromPoint = (clientX, clientY) => {
+        const rect = joy.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = Math.max(24, rect.width * 0.36);
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          const s = maxR / dist;
+          dx *= s;
+          dy *= s;
+        }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        const nx = dx / maxR;
+        const ny = -dy / maxR;
+        touch.x = Math.abs(nx) < 0.12 ? 0 : nx;
+        touch.y = Math.abs(ny) < 0.12 ? 0 : ny;
+      };
+
+      resetJoystick = () => {
+        activeId = null;
+        touch.x = 0;
+        touch.y = 0;
+        knob.style.transform = 'translate(0px, 0px)';
+        joy.classList.remove('active');
+      };
+
+      joy.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        callbacks.onFirstInteraction?.();
+        if (activeId !== null) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        activeId = t.identifier;
+        joy.classList.add('active');
+        updateFromPoint(t.clientX, t.clientY);
+      }, { passive: false });
+
+      joy.addEventListener('touchmove', (e) => {
+        if (activeId === null) return;
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeId) {
+            updateFromPoint(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+
+      const onJoyEnd = (e) => {
+        if (activeId === null) return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === activeId) {
+            e.preventDefault();
+            resetJoystick();
+            break;
+          }
+        }
+      };
+      joy.addEventListener('touchend', onJoyEnd, { passive: false });
+      joy.addEventListener('touchcancel', onJoyEnd, { passive: false });
+    }
   }
 
   setupTouchControls();
@@ -134,7 +199,9 @@ export function createInputController(callbacks = {}) {
     setVisible(show) {
       const container = document.getElementById('touch-controls');
       if (!container) return;
-      container.classList.toggle('hidden', !(isTouch && show));
+      const visible = !!(isTouch && show);
+      if (!visible) resetJoystick();
+      container.classList.toggle('hidden', !visible);
     },
     readInput() {
       const hasPad = pollGamepad();
@@ -158,14 +225,14 @@ export function createInputController(callbacks = {}) {
       let powerslide = keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
       let airRoll = keys.has('KeyE') || keys.has('AltLeft') || keys.has('AltRight');
 
-      // Merge mobile button controls cleanly (airPitch matches ▲/▼ before Boost overrides throttle)
-      const tThrottle = (touch.up ? 1 : 0) - (touch.down ? 1 : 0);
-      const tSteer = (touch.right ? 1 : 0) - (touch.left ? 1 : 0);
-      if (tThrottle !== 0) {
-        throttle = tThrottle;
-        airPitch = tThrottle;
+      // Merge mobile analog joystick & buttons cleanly (airPitch matches stick Y before Boost overrides throttle)
+      if (Math.abs(touch.y) > 0.01) {
+        throttle = touch.y;
+        airPitch = touch.y;
       }
-      if (tSteer !== 0) steer = tSteer;
+      if (Math.abs(touch.x) > 0.01) {
+        steer = touch.x;
+      }
       if (touch.boost) { boost = true; throttle = Math.max(throttle, 1); }
       if (touch.jump) jump = true;
       if (touch.powerslide) powerslide = true;

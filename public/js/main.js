@@ -28,7 +28,7 @@ import { createStadiumScene } from './scene.js?v=3';
 import { createCarMesh } from './carMesh.js';
 import { createEffectsManager } from './effects.js';
 import { createAudioEngine } from './audio.js?v=3';
-import { createInputController } from './input.js';
+import { createInputController } from './input.js?v=2';
 
 const canvas = document.getElementById('game-canvas');
 const stadium = createStadiumScene(canvas);
